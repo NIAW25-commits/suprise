@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Choose an Egg 🥚</title>
+
+  <!-- Confetti -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+
+  <style>
+    :root{
+      --bg1:#ffe6f1;
+      --bg2:#fff7fb;
+      --ink:#141414;
+      --muted:#6a6a6a;
+      --card:rgba(255,255,255,.78);
+      --stroke:rgba(0,0,0,.08);
+      --shadow: 0 22px 70px rgba(0,0,0,.12);
+      --accent:#ff3b7a;
+      --accent2:#7c3aed;
+      --radius:26px;
+    }
+
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      font-family: system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+      color:var(--ink);
+      background:
+        radial-gradient(1200px 700px at 20% 10%, var(--bg1), transparent 60%),
+        radial-gradient(900px 500px at 80% 20%, #e6f0ff, transparent 55%),
+        linear-gradient(180deg, var(--bg2), #fff 45%);
+      overflow-x:hidden;
+    }
+
+    .wrap{
+      min-height:100%;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:22px;
+    }
+
+    .card{
+      width:min(980px, 100%);
+      background:var(--card);
+      border:1px solid var(--stroke);
+      border-radius:var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      padding:28px;
+      position:relative;
+      overflow:hidden;
+    }
+
+    .glow{
+      position:absolute;
+      inset:-140px -140px auto auto;
+      width:620px; height:620px;
+      background:
+        radial-gradient(circle at 30% 30%, rgba(255,59,122,.35), transparent 60%),
+        radial-gradient(circle at 60% 70%, rgba(124,58,237,.26), transparent 60%);
+      filter: blur(16px);
+      pointer-events:none;
+      transform: rotate(18deg);
+    }
+
+    h1{
+      margin:0 0 6px;
+      font-size: clamp(30px, 4.3vw, 46px);
+      letter-spacing:-.02em;
+    }
+    .sub{
+      margin:0 0 16px;
+      color:var(--muted);
+      font-size: clamp(14px, 2vw, 16px);
+      line-height:1.55;
+    }
+
+    .pill{
+      display:inline-flex;
+      align-items:center;
+      gap:10px;
+      border:1px solid var(--stroke);
+      background: rgba(255,255,255,.65);
+      padding:10px 12px;
+      border-radius:999px;
+      color:var(--muted);
+      font-size:14px;
+    }
+    .dot{
+      width:10px;height:10px;border-radius:50%;
+      background: var(--accent);
+      box-shadow:0 0 0 7px rgba(255,59,122,.12);
+    }
+
+    .stage{
+      margin-top:18px;
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:18px;
+      align-items:stretch;
+    }
+
+    .eggBtn{
+      border:1px solid var(--stroke);
+      background: rgba(255,255,255,.68);
+      border-radius: 24px;
+      padding:18px;
+      cursor:pointer;
+      position:relative;
+      overflow:hidden;
+      transition: transform .2s ease, box-shadow .2s ease;
+      user-select:none;
+      text-align:left;
+    }
+    .eggBtn:hover{ transform: translateY(-3px); box-shadow: 0 18px 55px rgba(0,0,0,.14); }
+    .eggBtn:active{ transform: translateY(0); }
+    .eggBtn:disabled{ opacity:.75; cursor:not-allowed; transform:none; box-shadow:none; }
+
+    .eggWrap{
+      height:300px;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      gap:10px;
+      position:relative;
+    }
+
+    /* Egg image */
+    .eggImg{
+      width:190px;
+      height:auto;
+      transform-origin: 50% 85%;
+      animation: bob 2.2s ease-in-out infinite;
+      filter: drop-shadow(0 18px 26px rgba(0,0,0,.14));
+    }
+
+    @keyframes bob{
+      0%,100%{ transform: translateY(0) rotate(-1deg); }
+      50%{ transform: translateY(-10px) rotate(1deg); }
+    }
+
+    /* Hatching effects */
+    .eggBtn.hatching .eggImg{
+      animation: shake .12s linear infinite;
+    }
+    @keyframes shake{
+      0%{ transform: rotate(-2deg) translateY(0); }
+      25%{ transform: rotate(2deg) translateY(-2px); }
+      50%{ transform: rotate(-1deg) translateY(1px); }
+      75%{ transform: rotate(2deg) translateY(-1px); }
+      100%{ transform: rotate(-2deg) translateY(0); }
+    }
+
+    .crackOverlay{
+      position:absolute;
+      width:210px;
+      height:240px;
+      left:50%;
+      top:50%;
+      transform:translate(-50%,-55%);
+      opacity:0;
+      pointer-events:none;
+    }
+    .eggBtn.hatching .crackOverlay{ opacity:1; }
+
+    /* When hatched: hide intact egg, show split shells + prize */
+    .shellTop, .shellBot{
+      position:absolute;
+      width:190px;
+      height:auto;
+      left:50%;
+      top:50%;
+      transform:translate(-50%,-55%);
+      opacity:0;
+      pointer-events:none;
+      filter: drop-shadow(0 18px 26px rgba(0,0,0,.12));
+    }
+
+    .prize{
+      position:absolute;
+      left:50%;
+      top:50%;
+      transform: translate(-50%,-55%) scale(.8);
+      opacity:0;
+      pointer-events:none;
+      transition: transform .55s ease, opacity .35s ease;
+      text-align:center;
+    }
+    .prizeIcon{
+      font-size:58px;
+      filter: drop-shadow(0 10px 18px rgba(0,0,0,.14));
+    }
+    .prizeLabel{
+      margin-top:6px;
+      font-weight:800;
+      letter-spacing:.01em;
+    }
+
+    .eggBtn.hatched .eggImg{ opacity:0; }
+    .eggBtn.hatched .shellTop,
+    .eggBtn.hatched .shellBot{ opacity:1; }
+
+    .eggBtn.hatched .shellTop{
+      animation: shellTop .7s ease forwards;
+    }
+    .eggBtn.hatched .shellBot{
+      animation: shellBot .7s ease forwards;
+    }
+    @keyframes shellTop{
+      to{ transform: translate(-50%,-92%) rotate(-9deg); }
+    }
+    @keyframes shellBot{
+      to{ transform: translate(-50%,-20%) rotate(7deg); }
+    }
+
+    .eggBtn.hatched .prize{
+      opacity:1;
+      transform: translate(-50%,-60%) scale(1);
+    }
+
+    .label{
+      font-weight:750;
+      font-size:16px;
+    }
+    .tiny{
+      font-size:13px;
+      color:var(--muted);
+    }
+
+    /* Reveal section */
+    .reveal{
+      margin-top:18px;
+      display:none;
+      border:1px solid var(--stroke);
+      background: rgba(255,255,255,.75);
+      border-radius: 22px;
+      padding:18px;
+      overflow:hidden;
+      position:relative;
+    }
+    .reveal.show{ display:block; }
+
+    .badge{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      border-radius:999px;
+      padding:8px 12px;
+      font-weight:800;
+      font-size:13px;
+      border: 1px solid rgba(255,59,122,.22);
+      background: rgba(255,59,122,.10);
+      color:#b01244;
+    }
+
+    .reveal h2{
+      margin:12px 0 6px;
+      font-size: clamp(22px, 3vw, 32px);
+    }
+    .reveal p{
+      margin:0;
+      color:var(--muted);
+      line-height:1.55;
+    }
+
+    .actions{
+      margin-top:14px;
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px;
+      align-items:center;
+    }
+
+    .btn{
+      border:0;
+      cursor:pointer;
+      border-radius: 999px;
+      padding:10px 14px;
+      font-weight:800;
+      font-size:14px;
+    }
+    .btn.primary{
+      background: linear-gradient(90deg, var(--accent), #ff6aa0);
+      color:#fff;
+      box-shadow: 0 14px 30px rgba(255,59,122,.22);
+    }
+    .btn.ghost{
+      background: rgba(0,0,0,.04);
+      color: var(--ink);
+      border:1px solid var(--stroke);
+    }
+    .btn.purple{
+      background: linear-gradient(90deg, var(--accent2), #a78bfa);
+      color:#fff;
+      box-shadow: 0 14px 30px rgba(124,58,237,.18);
+    }
+
+    .foot{
+      margin-top:14px;
+      font-size:12px;
+      color:var(--muted);
+    }
+
+    @media (max-width:780px){
+      .stage{ grid-template-columns:1fr; }
+      .eggWrap{ height:280px; }
+      .eggImg{ width:175px; }
+      .shellTop,.shellBot{ width:175px; }
+      .crackOverlay{ width:190px; height:220px; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <main class="card">
+      <div class="glow"></div>
+
+      <h1>Choose an egg 🥚</h1>
+      <p class="sub">
+        One egg hides a <b>LEGO surprise</b>… the other hides a <b>bookshelf upgrade</b>.
+        Tap an egg to hatch it. Whatever hatches… that’s the one 😌
+      </p>
+      <div class="pill"><span class="dot"></span><span>Tap an egg to hatch it.</span></div>
+
+      <section class="stage" aria-label="Egg choices">
+        <button class="eggBtn" id="eggA" type="button" aria-label="Egg 1">
+          <div class="eggWrap">
+            <img class="eggImg" id="eggImgA" alt="Egg 1" />
+            <img class="shellTop" id="shellTopA" alt="" />
+            <img class="shellBot" id="shellBotA" alt="" />
+
+            <div class="crackOverlay" aria-hidden="true" id="crackA">
+              <svg viewBox="0 0 100 120" width="100%" height="100%" fill="none">
+                <path d="M14 64 L28 52 L34 66 L48 54 L57 70 L70 56 L86 64"
+                      stroke="rgba(0,0,0,.22)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M20 72 L30 82 L40 74 L50 86 L62 74 L72 86 L82 74"
+                      stroke="rgba(0,0,0,.18)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+
+            <div class="prize" id="prizeA" aria-hidden="true">
+              <div class="prizeIcon" id="prizeIconA">✨</div>
+              <div class="prizeLabel" id="prizeLabelA">Surprise</div>
+            </div>
+
+            <div class="label">Egg 1</div>
+            <div class="tiny">tap to hatch</div>
+          </div>
+        </button>
+
+        <button class="eggBtn" id="eggB" type="button" aria-label="Egg 2">
+          <div class="eggWrap">
+            <img class="eggImg" id="eggImgB" alt="Egg 2" />
+            <img class="shellTop" id="shellTopB" alt="" />
+            <img class="shellBot" id="shellBotB" alt="" />
+
+            <div class="crackOverlay" aria-hidden="true" id="crackB">
+              <svg viewBox="0 0 100 120" width="100%" height="100%" fill="none">
+                <path d="M16 64 L26 54 L38 66 L50 52 L60 70 L74 56 L84 64"
+                      stroke="rgba(0,0,0,.22)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M22 72 L34 84 L44 74 L56 86 L66 74 L76 86 L86 74"
+                      stroke="rgba(0,0,0,.18)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+
+            <div class="prize" id="prizeB" aria-hidden="true">
+              <div class="prizeIcon" id="prizeIconB">✨</div>
+              <div class="prizeLabel" id="prizeLabelB">Surprise</div>
+            </div>
+
+            <div class="label">Egg 2</div>
+            <div class="tiny">tap to hatch</div>
+          </div>
+        </button>
+      </section>
+
+      <section class="reveal" id="reveal" aria-live="polite">
+        <span class="badge" id="badge">✨ It hatched!</span>
+        <h2 id="revealTitle">You unlocked…</h2>
+        <p id="revealText"></p>
+
+        <div class="actions">
+          <button class="btn primary" id="textMeBtn" type="button">Text me your choice 📲</button>
+          <button class="btn purple" id="copyBtn" type="button">Copy choice</button>
+          <button class="btn ghost" id="resetBtn" type="button">Reset</button>
+        </div>
+
+        <div class="foot">
+          If “Text me your choice” doesn’t open Messages, press “Copy choice” and paste it to me.
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // =========================
+    // 1) CHANGE THIS NUMBER
+    // =========================
+    // Format: countrycode + number (US example starts with 1)
+    const YOUR_PHONE_NUMBER = "13369970871"; // <-- put YOUR number here (example: "15551234567")
+
+    // Randomize which egg is LEGO vs Bookshelf each load:
+    const RANDOMIZE_EGGS_EACH_LOAD = true;
+
+    // Gift text (edit if you want it sweeter/funnier)
+    const GIFTS = {
+      lego: {
+        title: "LEGO set 🧱✨",
+        icon: "🧱",
+        text: "You picked the LEGO egg 😌 I’m getting you a set you can build + display. (We can build it together if you want.)"
+      },
+      shelf: {
+        title: "Bookshelf 📚🪵",
+        icon: "📚",
+        text: "You picked the bookshelf egg 😌 I’m upgrading your space so your setup + Legos can look extra clean."
+      }
+    };
+
+    // =========================
+    // 2) EGG PICTURES (SVG DATA)
+    // =========================
+    // Cute egg art as inline SVG (no external images needed)
+    function eggSVG(theme="pink"){
+      const stripes = theme === "pink"
+        ? ["#ff3b7a","#7c3aed","#ff8fb3","#a78bfa"]
+        : ["#22c55e","#06b6d4","#f59e0b","#ef4444"];
+
+      return `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 340">
+          <defs>
+            <linearGradient id="g" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#ffffff"/>
+              <stop offset="1" stop-color="${theme==="pink" ? "#fff2f7" : "#f6fffb"}"/>
+            </linearGradient>
+            <radialGradient id="shine" cx="35%" cy="25%" r="55%">
+              <stop offset="0" stop-color="rgba(255,255,255,.95)"/>
+              <stop offset=".55" stop-color="rgba(255,255,255,.25)"/>
+              <stop offset="1" stop-color="rgba(255,255,255,0)"/>
+            </radialGradient>
+          </defs>
+
+          <ellipse cx="140" cy="180" rx="112" ry="148" fill="url(#g)" stroke="rgba(0,0,0,.10)" stroke-width="6"/>
+          <ellipse cx="118" cy="140" rx="80" ry="95" fill="url(#shine)"/>
+
+          <!-- stripes -->
+          <g opacity=".9">
+            <path d="M60 175 C95 150, 185 150, 220 175" fill="none" stroke="${stripes[0]}" stroke-width="12" stroke-linecap="round"/>
+            <path d="M58 210 C96 185, 184 185, 222 210" fill="none" stroke="${stripes[1]}" stroke-width="10" stroke-linecap="round" opacity=".75"/>
+            <path d="M66 245 C102 220, 178 220, 214 245" fill="none" stroke="${stripes[2]}" stroke-width="10" stroke-linecap="round" opacity=".65"/>
+            <circle cx="90" cy="130" r="10" fill="${stripes[3]}" opacity=".55"/>
+            <circle cx="196" cy="144" r="8" fill="${stripes[0]}" opacity=".35"/>
+          </g>
+
+          <!-- shadow base -->
+          <ellipse cx="140" cy="310" rx="80" ry="18" fill="rgba(0,0,0,.08)"/>
+        </svg>
+      `;
+    }
+
+    // Split shell SVGs
+    function shellTopSVG(theme="pink"){
+      return `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 340">
+          <defs>
+            <linearGradient id="gt" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#ffffff"/>
+              <stop offset="1" stop-color="${theme==="pink" ? "#fff2f7" : "#f6fffb"}"/>
+            </linearGradient>
+          </defs>
+
+          <!-- top shell -->
+          <path d="M28 170
+                   C25 70, 95 20, 140 20
+                   C190 20, 255 80, 252 170
+                   L220 170
+                   C200 190, 185 160, 165 185
+                   C150 205, 135 175, 115 200
+                   C95 225, 85 185, 60 210
+                   C48 185, 40 190, 28 170Z"
+                fill="url(#gt)" stroke="rgba(0,0,0,.10)" stroke-width="6"/>
+        </svg>
+      `;
+    }
+
+    function shellBotSVG(theme="pink"){
+      return `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 340">
+          <defs>
+            <linearGradient id="gb" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#ffffff"/>
+              <stop offset="1" stop-color="${theme==="pink" ? "#fff2f7" : "#f6fffb"}"/>
+            </linearGradient>
+          </defs>
+
+          <!-- bottom shell -->
+          <path d="M28 170
+                   C40 190, 48 185, 60 210
+                   C85 185, 95 225, 115 200
+                   C135 175, 150 205, 165 185
+                   C185 160, 200 190, 220 170
+                   L252 170
+                   C258 290, 200 320, 140 320
+                   C80 320, 22 290, 28 170Z"
+                fill="url(#gb)" stroke="rgba(0,0,0,.10)" stroke-width="6"/>
+          <ellipse cx="140" cy="312" rx="80" ry="16" fill="rgba(0,0,0,.08)"/>
+        </svg>
+      `;
+    }
+
+    function svgToDataURI(svg){
+      return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg.trim());
+    }
+
+    // =========================
+    // 3) APP LOGIC
+    // =========================
+    const eggA = document.getElementById("eggA");
+    const eggB = document.getElementById("eggB");
+    const reveal = document.getElementById("reveal");
+    const badge = document.getElementById("badge");
+    const revealTitle = document.getElementById("revealTitle");
+    const revealText  = document.getElementById("revealText");
+    const resetBtn = document.getElementById("resetBtn");
+    const textMeBtn = document.getElementById("textMeBtn");
+    const copyBtn = document.getElementById("copyBtn");
+
+    let locked = false;
+    let finalChoice = null;
+
+    // assign egg images
+    const eggImgA = document.getElementById("eggImgA");
+    const eggImgB = document.getElementById("eggImgB");
+    const shellTopA = document.getElementById("shellTopA");
+    const shellBotA = document.getElementById("shellBotA");
+    const shellTopB = document.getElementById("shellTopB");
+    const shellBotB = document.getElementById("shellBotB");
+
+    // Themes for variety
+    const themeA = "pink";
+    const themeB = "mint";
+
+    eggImgA.src = svgToDataURI(eggSVG(themeA));
+    eggImgB.src = svgToDataURI(eggSVG(themeB));
+    shellTopA.src = svgToDataURI(shellTopSVG(themeA));
+    shellBotA.src = svgToDataURI(shellBotSVG(themeA));
+    shellTopB.src = svgToDataURI(shellTopSVG(themeB));
+    shellBotB.src = svgToDataURI(shellBotSVG(themeB));
+
+    // mapping: which egg has what
+    const mapping = (() => {
+      if (!RANDOMIZE_EGGS_EACH_LOAD) return { eggA: "lego", eggB: "shelf" };
+      return Math.random() < 0.5 ? { eggA: "lego", eggB: "shelf" } : { eggA: "shelf", eggB: "lego" };
+    })();
+
+    function confettiPop(){
+      confetti({ particleCount: 130, spread: 70, startVelocity: 42, origin: { y: 0.65 } });
+      setTimeout(() => confetti({ particleCount: 70, spread: 120, startVelocity: 25, origin: { y: 0.6 } }), 120);
+    }
+
+    function setPrize(eggKey, giftKey){
+      const iconEl  = document.getElementById(eggKey === "eggA" ? "prizeIconA" : "prizeIconB");
+      const labelEl = document.getElementById(eggKey === "eggA" ? "prizeLabelA" : "prizeLabelB");
+      iconEl.textContent = GIFTS[giftKey].icon;
+      labelEl.textContent = giftKey === "lego" ? "LEGO!" : "Bookshelf!";
+    }
+
+    function hatch(eggBtn, eggKey){
+      if (locked) return;
+      locked = true;
+
+      eggA.disabled = true;
+      eggB.disabled = true;
+
+      const giftKey = mapping[eggKey];
+      setPrize(eggKey, giftKey);
+
+      eggBtn.classList.add("hatching");
+
+      // shake + crack
+      setTimeout(() => {
+        eggBtn.classList.remove("hatching");
+        eggBtn.classList.add("hatched");
+      }, 950);
+
+      // reveal results panel
+      setTimeout(() => {
+        finalChoice = giftKey;
+
+        badge.textContent = `✨ ${eggKey === "eggA" ? "Egg 1" : "Egg 2"} hatched!`;
+        revealTitle.textContent = `You unlocked: ${GIFTS[giftKey].title}`;
+        revealText.textContent = GIFTS[giftKey].text;
+
+        reveal.classList.add("show");
+        confettiPop();
+        reveal.scrollIntoView({ behavior:"smooth", block:"nearest" });
+
+        // Prepare SMS link (this is how it tells YOU)
+        const msg = `I picked ${giftKey === "lego" ? "the LEGO egg 🧱🥚" : "the Bookshelf egg 📚🥚"} 😌`;
+        const smsLink = `sms:${YOUR_PHONE_NUMBER}?&body=${encodeURIComponent(msg)}`;
+
+        textMeBtn.onclick = () => { window.location.href = smsLink; };
+        copyBtn.onclick = async () => {
+          try{
+            await navigator.clipboard.writeText(msg);
+            copyBtn.textContent = "Copied ✅";
+            setTimeout(() => copyBtn.textContent = "Copy choice", 1400);
+          }catch(e){
+            alert("Copy failed. Just screenshot the result 😭");
+          }
+        };
+      }, 1300);
+    }
+
+    eggA.addEventListener("click", () => hatch(eggA, "eggA"));
+    eggB.addEventListener("click", () => hatch(eggB, "eggB"));
+
+    resetBtn.addEventListener("click", () => window.location.reload());
+  </script>
+</body>
+</html>
